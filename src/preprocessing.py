@@ -196,3 +196,56 @@ def transform_data(X, preprocessing_objects):
 
     return result_data
 
+
+# Функция подготовки новых данных
+def prepare_new_data(data):
+    required_columns = [
+        "Minutes to metro",
+        "Number of rooms",
+        "Area",
+        "Living area",
+        "Kitchen area",
+        "Floor",
+        "Number of floors",
+        *CATEGORICAL_FEATURES,
+    ]
+
+    missing_columns = []
+
+    for column in required_columns:
+        column_exists = column in data.columns
+
+        if not column_exists:
+            missing_columns.append(column)
+
+    if missing_columns:
+        error_message = f'Отсутствуют обязательные столбцы: {missing_columns}'
+        raise ValueError(error_message)
+
+    data = data.copy()
+
+    numeric_columns = required_columns[:7]
+
+    for column in numeric_columns:
+        numeric_values = pd.to_numeric(data[column], errors='coerce')
+        data[column] = numeric_values
+
+    for column in CATEGORICAL_FEATURES:
+        column_data = data[column]
+        string_data = column_data.astype('string')
+        stripped_data = string_data.str.strip()
+        cleaned_values = stripped_data.str.strip('"')
+        data[column] = cleaned_values
+
+    data = add_features(data)
+
+    null_mask = data.isnull()
+    has_nulls = null_mask.any().any()
+
+    if has_nulls:
+        columns_with_nulls = data.columns[null_mask.any()]
+        missing = columns_with_nulls.tolist()
+        error_message = f'В новых данных обнаружены пропуски в столбцах: {missing}.'
+        raise ValueError(error_message)
+
+    return data
