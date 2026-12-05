@@ -16,6 +16,15 @@ from src.training import MODEL_FILES, train_models
 from src.visualization import plot_actual_pred, plot_area_price, plot_correlation, plot_error_distribution, plot_model_comparison, plot_model_diagnostics, plot_numeric_boxplots, plot_numeric_histograms, plot_price_distribution, plot_residuals, plot_rooms_price, load_model_metrics, load_model_predictions
 
 
+MODEL_LABELS = {
+    "RF": "Random Forest (базовая)",
+    "GB": "Gradient Boosting (базовая)",
+    "XGBoost": "XGBoost (базовая)",
+    "RF_improved": "Random Forest (улучшенная)",
+    "GB_improved": "Gradient Boosting (улучшенная)",
+    "XGBoost_improved": "XGBoost (улучшенная)",
+}
+
 COLUMN_LABELS = {
     "Minutes to metro": "Время до метро, мин.",
     "Number of rooms": "Количество комнат",
@@ -62,13 +71,26 @@ class RealEstateApp:
         self.notebook.pack(fill="both", expand=True, padx=notebook_padding_x, pady=notebook_padding_y)
 
         self.data_tab = ttk.Frame(self.notebook)
+        self.training_tab = ttk.Frame(self.notebook)
+        self.prediction_tab = ttk.Frame(self.notebook)
+        self.visualization_tab = ttk.Frame(self.notebook)
 
         data_tab_title = "Данные"
+        training_tab_title = "Обучение моделей"
+        prediction_tab_title = "Прогноз"
+        visualization_tab_title = "Графики"
         self.notebook.add(self.data_tab, text=data_tab_title)
+        self.notebook.add(self.training_tab, text=training_tab_title)
+        self.notebook.add(self.prediction_tab, text=prediction_tab_title)
+        self.notebook.add(self.visualization_tab, text=visualization_tab_title)
 
         self.create_data_tab()
+        self.create_training_tab()
+        self.create_prediction_tab()
+        self.create_visualization_tab()
 
         self.model_registry = []
+        self.refresh_models(show_message=False)
 
     # Функция создания вкладки загрузки и сохранения данных
     def create_data_tab(self):
@@ -104,6 +126,186 @@ class RealEstateApp:
         scrollbar_x.grid(row=1, column=0, sticky="ew")
         self.status_label = ttk.Label(frame, text="Ожидание действий пользователя")
         self.status_label.pack(anchor="w", pady=5)
+
+
+    # Функция создания вкладки выбора и обучения моделей
+    def create_training_tab(self):
+        frame = ttk.Frame(self.training_tab, padding=15)
+        frame.pack(fill="both", expand=True)
+        title_font = ("Arial", 15, "bold")
+        ttk.Label(frame, text="Обучение моделей", font=title_font).pack(anchor="w", pady=5)
+        controls = ttk.Frame(frame)
+        controls.pack(fill="x", pady=10)
+        ttk.Label(controls, text="Модель:").pack(side="left", padx=5)
+
+        self.training_model_var = tk.StringVar(value="Все модели")
+        model_options = ["Все модели", *MODEL_LABELS.values()]
+        self.training_model_combo = ttk.Combobox(controls, textvariable=self.training_model_var, state="readonly", width=38, values=model_options)
+        self.training_model_combo.pack(side="left", padx=5)
+
+        self.train_button = ttk.Button(controls, text="Начать обучение", command=self.start_training)
+        self.train_button.pack(side="left", padx=5)
+
+        self.training_status = ttk.Label(frame, text="Ожидание обучения")
+        self.training_status.pack(anchor="w", pady=5)
+
+        results_font = ("Arial", 11, "bold")
+        ttk.Label(frame, text="Результаты обучения", font=results_font).pack(anchor="w", pady=5)
+
+        table_frame = ttk.Frame(frame)
+        table_frame.pack(fill="both", expand=True)
+
+        columns = ("Model", "MAE", "RMSE", "R2", "CV MAE", "Time")
+        self.metrics_table = ttk.Treeview(table_frame, columns=columns, show="headings")
+
+        headings = {"Model": "Модель", "MAE": "MAE", "RMSE": "RMSE", "R2": "R²", "CV MAE": "CV MAE", "Time": "Время, сек."}
+
+        widths = {"Model": 230, "MAE": 140, "RMSE": 140, "R2": 100, "CV MAE": 140, "Time": 120}
+
+        for column in columns:
+            self.metrics_table.heading(column, text=headings[column])
+            self.metrics_table.column(column, width=widths[column])
+
+        self.metrics_table.pack(fill="both", expand=True)
+
+    # Функция создания вкладки предсказания
+    def create_prediction_tab(self):
+        frame = ttk.Frame(self.prediction_tab, padding=15)
+        frame.pack(fill="both", expand=True)
+
+        title_font = ("Arial", 15, "bold")
+        ttk.Label(frame, text="Прогнозирование стоимости", font=title_font).pack(anchor="w", pady=5)
+
+        model_frame = ttk.Frame(frame)
+        model_frame.pack(anchor="w", pady=5)
+        ttk.Label(model_frame, text="Модель:").pack(side="left", padx=5)
+
+        self.prediction_model_var = tk.StringVar()
+        prediction_model_values = []
+        self.prediction_model_combo = ttk.Combobox(model_frame, textvariable=self.prediction_model_var, state="readonly", width=62, values=prediction_model_values)
+        self.prediction_model_combo.pack(side="left", padx=5)
+
+        ttk.Button(model_frame, text="Обновить список", command=self.refresh_models).pack(side="left", padx=5)
+        ttk.Button(model_frame, text="Добавить .joblib", command=self.import_model).pack(side="left", padx=5)
+
+        registry_label = ttk.Label(frame, text="Реестр сохранённых моделей", font=("Arial", 11, "bold"))
+        registry_label.pack(anchor="w", pady=(10, 5))
+
+        registry_frame = ttk.Frame(frame)
+        registry_frame.pack(fill="x", pady=5)
+
+        registry_columns = ("File", "Type", "Variant", "MAE", "RMSE", "R2")
+        registry_height = 5
+        self.model_registry_table = ttk.Treeview(registry_frame, columns=registry_columns, show="headings", height=registry_height)
+
+        registry_headings = {"File": "Файл", "Type": "Тип модели", "Variant": "Вариант", "MAE": "MAE", "RMSE": "RMSE", "R2": "R²"}
+        registry_widths = {"File": 250, "Type": 150, "Variant": 110, "MAE": 120, "RMSE": 120, "R2": 90}
+
+        for column in registry_columns:
+            self.model_registry_table.heading(column, text=registry_headings[column])
+            self.model_registry_table.column(column, width=registry_widths[column])
+
+        registry_scroll = ttk.Scrollbar(registry_frame, orient="vertical", command=self.model_registry_table.yview)
+        self.model_registry_table.configure(yscrollcommand=registry_scroll.set)
+        self.model_registry_table.pack(side="left", fill="x", expand=True)
+        registry_scroll.pack(side="right", fill="y")
+
+        fields = [("Minutes to metro", "Время до метро, мин."), ("Number of rooms", "Количество комнат"),
+            ("Area", "Общая площадь"), ("Living area", "Жилая площадь"), ("Kitchen area", "Площадь кухни"),
+            ("Floor", "Этаж"), ("Number of floors", "Количество этажей"), ("Metro station", "Станция метро"),
+            ("Region", "Регион"), ("Renovation", "Ремонт"), ("Apartment type", "Тип квартиры")]
+
+        self.fields = {}
+
+        fields_frame = ttk.Frame(frame)
+        fields_frame.pack(fill="x", pady=10)
+
+        for index, (column, label) in enumerate(fields):
+            row = index // 2
+            column_position = index % 2
+
+            field_frame = ttk.Frame(fields_frame)
+            field_frame.grid(row=row, column=column_position, padx=10, pady=5, sticky="w")
+
+            ttk.Label(field_frame, text=label).pack(anchor="w")
+
+            if column == "Apartment type":
+                values = ["Новостройка", "Вторичное жильё"]
+                entry = ttk.Combobox(field_frame, width=33, state="readonly", values=values)
+
+            elif column == "Region":
+                values = ["Москва", "Московская область"]
+                entry = ttk.Combobox(field_frame, width=33, state="readonly", values=values)
+
+            elif column == "Renovation":
+                values = ["Косметический", "Дизайнерский", "Евроремонт", "Без ремонта"]
+                entry = ttk.Combobox(field_frame, width=33, state="readonly", values=values)
+
+            else:
+                entry = ttk.Entry(field_frame, width=35)
+
+            entry.pack(anchor="w")
+            self.fields[column] = entry
+
+        buttons = ttk.Frame(frame)
+        buttons.pack(anchor="w", pady=10)
+        ttk.Button(buttons, text="Получить прогноз", command=self.make_prediction).pack(side="left", padx=5)
+        ttk.Button(buttons, text="Сохранить результат", command=self.save_prediction).pack(side="left", padx=5)
+
+        self.prediction_result = ttk.Label(frame, text="Поле результата предсказания", font=("Arial", 12, "bold"))
+        self.prediction_result.pack(anchor="w", pady=10)
+        self.prediction_table = ttk.Treeview(frame, columns=("Model", "Price"), show="headings", height=8)
+        self.prediction_table.heading("Model", text="Модель")
+        self.prediction_table.heading("Price", text="Прогнозируемая цена")
+        self.prediction_table.column("Model", width=500)
+        self.prediction_table.column("Price", width=300)
+        self.prediction_table.pack(anchor="w", pady=10)
+
+    # Функция создания вкладки с графиками
+    def create_visualization_tab(self):
+        frame = ttk.Frame(self.visualization_tab, padding=15)
+        frame.pack(fill="both", expand=True)
+
+        title_font = ("Arial", 15, "bold")
+        ttk.Label(frame, text="Визуальный анализ", font=title_font).pack(anchor="w", pady=5)
+
+        controls = ttk.Frame(frame)
+        controls.pack(fill="x", pady=10)
+
+        self.plot_type_var = tk.StringVar(value="Распределение цен")
+
+        plot_names = [
+            "Гистограммы числовых признаков",
+            "Boxplot числовых признаков",
+            "Корреляционная матрица",
+            "Распределение остатков и сравнение цен",
+            "Сравнение базовых моделей",
+            "Сравнение улучшенных моделей",
+            "Распределение цен",
+            "Цена и площадь",
+            "Цена и количество комнат",
+            "Реальные и предсказанные цены",
+            "Остатки прогнозирования",
+            "Распределение ошибок",
+        ]
+
+        ttk.Label(controls, text="График:").pack(side="left", padx=5)
+
+        self.plot_type_combo = ttk.Combobox(controls, textvariable=self.plot_type_var, state="readonly", width=34, values=plot_names)
+        self.plot_type_combo.pack(side="left", padx=5)
+        ttk.Label(controls, text="Модель:").pack(side="left", padx=(15, 5))
+        self.plot_model_var = tk.StringVar()
+        plot_model_values = []
+        self.plot_model_combo = ttk.Combobox(controls, textvariable=self.plot_model_var, state="readonly", width=58, values=plot_model_values)
+        self.plot_model_combo.pack(side="left", padx=5)
+
+        ttk.Button(controls, text="Обновить результаты", command=self.refresh_visualization_models).pack(side="left", padx=5)
+        ttk.Button(controls, text="Построить график", command=self.build_plot).pack(side="left", padx=5)
+
+        self.plot_frame = ttk.Frame(frame)
+        plot_frame_fill = "both"
+        plot_frame_expand = True
+        self.plot_frame.pack(fill=plot_frame_fill, expand=plot_frame_expand)
 
     #Функция загрузки датасета из локального файла
     def load_dataset(self):
@@ -241,6 +443,377 @@ class RealEstateApp:
                     values.append(str(value))
 
             self.data_table.insert("", "end", values=values)
+
+    #Функция возврата имен выбранных моделей
+    def selected_training_models(self):
+        selected = self.training_model_var.get()
+        all_models_label = "Все модели"
+
+        if selected == all_models_label:
+            return list(MODEL_FILES.keys())
+
+        for name, label in MODEL_LABELS.items():
+            model_label = label
+            if model_label == selected:
+                return [name]
+
+        return []
+
+    #Функция запуска обучения в отдельном потоке
+    def start_training(self):
+        if self.data is None:
+            messagebox.showwarning("Предупреждение", "Сначала загрузите данные.")
+            return
+
+        selected_models = self.selected_training_models()
+
+        if not selected_models:
+            messagebox.showwarning("Предупреждение", "Выберите модель для обучения.")
+            return
+
+        self.train_button.config(state="disabled")
+        self.training_status.config(text="Выполнение обучения моделей.")
+
+        training_thread = threading.Thread(target=self.training_process, args=(selected_models,), daemon=True)
+        training_thread.start()
+
+    #Функция входа в обучение моделей
+    def training_process(self, selected_models):
+        try:
+            metrics, _ = train_models(self.data, selected_models=selected_models, model_dir=self.model_dir, results_dir=self.results_dir, data_dir=self.data_dir)
+
+            self.root.after(0, lambda: self.training_finished(metrics))
+
+        except Exception as error:
+            self.root.after(0, lambda error=error: self.training_error(error))
+
+    #Функция завершения обучения моделей
+    def training_finished(self, metrics):
+        self.train_button.config(state="normal")
+        self.training_status.config(text="Обучение успешно завершено.")
+
+        self.update_metrics_table(metrics)
+        self.refresh_models()
+
+        messagebox.showinfo("Обучение завершено", "Выбранные модели обучены и сохранены.")
+
+    #Функция вывода окна ошибки, если обучение завершилось некорректно
+    def training_error(self, error):
+        self.train_button.config(state="normal")
+        self.training_status.config(text="Во время обучения произошла ошибка.")
+
+        messagebox.showerror("Ошибка обучения", str(error))
+
+    #Функция заполнение таблицы метрик
+    def update_metrics_table(self, metrics):
+        self.metrics_table.delete(*self.metrics_table.get_children())
+
+        for _, row in metrics.iterrows():
+            model_name = row["Model"]
+            mae = f"{row["MAE"]:,.2f}"
+            rmse = f"{row["RMSE"]:,.2f}"
+            r2 = f"{row["R2"]:.4f}"
+            cv_mae = f"{row["CV MAE"]:,.2f}"
+            training_time = f"{row["Training time"]:.2f}"
+            values = (model_name, mae, rmse, r2, cv_mae, training_time)
+            self.metrics_table.insert("", "end", values=values)
+
+    #Функция импорта модели в приложение
+    def import_model(self):
+        file_path = filedialog.askopenfilename(title="Выберите файл модели", filetypes=[("Joblib files", "*.joblib")])
+
+        if not file_path:
+            return
+
+        file_name = os.path.basename(file_path)
+        model_directory = self.model_dir
+        destination = os.path.join(model_directory, file_name)
+
+        try:
+            if os.path.abspath(file_path) == os.path.abspath(destination):
+                messagebox.showinfo("Модель", "Эта модель уже находится в каталоге models.")
+                return
+
+            shutil.copy2(file_path, destination)
+
+            # Копирование preprocessing.joblib если он есть в директории модели
+            source_directory = os.path.dirname(file_path)
+            preprocessing_file_name = "preprocessing.joblib"
+            source_preprocessing = os.path.join(source_directory, preprocessing_file_name)
+            destination_preprocessing = os.path.join(self.model_dir, preprocessing_file_name)
+
+            if os.path.exists(source_preprocessing) and not os.path.exists(destination_preprocessing):
+                shutil.copy2(source_preprocessing, destination_preprocessing)
+
+            self.refresh_models(show_message=True)
+            messagebox.showinfo("Модель", f"Модель добавлена: {file_name}\nТип определён автоматически по объекту модели.")
+
+        except Exception as error:
+            messagebox.showerror("Ошибка добавления модели", str(error))
+
+    # Функция сбора метрик из .csv
+    def read_metrics_for_model(self, file_name):
+        model_name = os.path.splitext(file_name)[0].replace(" ", "_")
+        path = os.path.join(self.results_dir, "models", model_name, "metrics.csv")
+
+        if not os.path.exists(path):
+            return None
+
+        try:
+            metrics_file = path
+            metrics = pd.read_csv(metrics_file)
+            if metrics.empty:
+                return None
+            first_row = metrics.iloc[0]
+            return first_row.to_dict()
+        except Exception:
+            return None
+
+    # Функция проверки директории models на наличие моделей
+    def refresh_models(self, show_message=False):
+        model_directory = self.model_dir
+        registry = get_valid_model_registry(model_directory)
+        self.model_registry = registry
+
+        self.models_loaded = set()
+        for item in registry:
+            self.models_loaded.add(item["file_name"])
+
+        labels = []
+        for item in registry:
+            display_name = item["display_name"]
+            labels.append(display_name)
+
+        self.prediction_model_combo["values"] = labels
+
+        if labels:
+            if self.prediction_model_var.get() not in labels:
+                self.prediction_model_var.set(labels[0])
+        else:
+            self.prediction_model_var.set("")
+
+        self.model_registry_table.delete(*self.model_registry_table.get_children())
+
+        for item in registry:
+            model_file_name = item["file_name"]
+            metrics = self.read_metrics_for_model(model_file_name)
+
+            if metrics is None:
+                mae = "отсутствует"
+                rmse = "отсутствует"
+                r2 = "отсутствует"
+            else:
+                mae = f"{metrics["MAE"]:,.2f}"
+                rmse = f"{metrics["RMSE"]:,.2f}"
+                r2 = f"{metrics["R2"]:.4f}"
+
+            model_file = item["file_name"]
+            model_type = item["model_type"]
+            model_variant = item["variant"]
+            values = (model_file, model_type, model_variant, mae, rmse, r2)
+            self.model_registry_table.insert("", "end", values=values)
+
+        self.refresh_visualization_models()
+
+        if show_message:
+            if registry:
+                messagebox.showinfo("Модели", f"Найдено моделей: {len(registry)}")
+            else:
+                messagebox.showwarning("Модели", "В каталоге models нет поддерживаемых моделей.")
+
+    # Функия обновления списка моделей для графиков
+    def refresh_visualization_models(self):
+        values = []
+        for item in getattr(self, "model_registry", []):
+            values.append(item["file_name"])
+
+        self.plot_model_combo["values"] = values
+
+        if values:
+            if self.plot_model_var.get() not in values:
+                self.plot_model_var.set(values[0])
+        else:
+            self.plot_model_var.set("")
+
+    # Функция возвращения имени выбранной модели 
+    def selected_prediction_model(self):
+        selected = self.prediction_model_var.get()
+
+        for item in getattr(self, "model_registry", []):
+            if item["display_name"] == selected:
+                return item["file_name"]
+
+        return None
+
+    # Функция предсказания
+    def make_prediction(self):
+        model_file = self.selected_prediction_model()
+
+        if model_file is None:
+            messagebox.showwarning("Предупреждение", "Выберите загруженную модель.")
+            return
+
+        apartment = {}
+        numeric_fields = ["Minutes to metro", "Number of rooms", "Area", "Living area", "Kitchen area", "Floor", "Number of floors"]
+        try:
+            for column, entry in self.fields.items():
+
+                value = entry.get().strip()
+
+                if not value:
+                    raise ValueError(f"Не заполнено поле: {column}")
+
+                if column in numeric_fields:
+                    apartment[column] = float(value)
+                else:
+                    translations = {
+                        "Apartment type": {"Новостройка": "New building", "Вторичное жильё": "Secondary"},
+                        "Region": {"Москва": "Moscow", "Московская область": "Moscow region"},
+                        "Renovation": { "Косметический": "Cosmetic", "Дизайнерский": "Designer", "Евроремонт": "Europian-style renovation", "Без ремонта": "Without renovation"}
+                    }
+
+                    apartment[column] = translations.get(column, {}).get(value, value)
+
+
+            prediction_data = [apartment]
+            data = pd.DataFrame(prediction_data)
+            selected_models = [model_file]
+            model_directory = self.model_dir
+            result = predict_prices(data, model_dir=model_directory, selected_models=selected_models)
+            self.last_prediction = result
+            self.prediction_table.delete(*self.prediction_table.get_children())
+
+            model_result = result[model_file]
+            price = model_result.iloc[0]
+            model_label = model_file
+
+            for item in self.model_registry:
+                if item["file_name"] == model_file:
+                    model_label = item["display_name"]
+                    break
+
+            prediction_text = f"{price:,.2f} руб."
+            prediction_values = (model_label, prediction_text)
+            self.prediction_table.insert("", "end", values=prediction_values)
+
+            result_text = f"Предсказание стоимости: {price:,.2f} руб."
+            self.prediction_result.config(text=result_text)
+
+        except Exception as error:
+            messagebox.showerror("Ошибка предсказания", str(error))
+
+    # Функция сохранения предсказания в локальный файл
+    def save_prediction(self):
+        if self.last_prediction is None:
+            messagebox.showwarning("Предупреждение", "Сначала выполните прогнозирование.")
+            return
+
+        save_title = "Сохранить результат предсказания"
+        save_extension = ".csv"
+        save_types = [("CSV files", "*.csv"), ("Excel files", "*.xlsx")]
+        file_path = filedialog.asksaveasfilename(title=save_title, defaultextension=save_extension, filetypes=save_types)
+
+        if not file_path:
+            return
+
+        try:
+            save_data(self.last_prediction, file_path)
+            messagebox.showinfo("Сохранение", "Результат предсказания сохранён.")
+        except Exception as error:
+            messagebox.showerror("Ошибка сохранения", str(error))
+
+    # Функция поиска файлов с метриками и прогнозами
+    def ensure_evaluation_results(self):
+        registry = getattr(self, "model_registry", [])
+        if not registry:
+            self.refresh_models(show_message=False)
+            registry = getattr(self, "model_registry", [])
+
+        missing_results = []
+        for item in registry:
+            model_file_name = item["file_name"]
+            model_name = os.path.splitext(model_file_name)[0].replace(" ", "_")
+            models_results_dir = os.path.join(self.results_dir, "models")
+            model_result_dir = os.path.join(models_results_dir, model_name)
+            metrics_path = os.path.join(model_result_dir, "metrics.csv")
+            predictions_path = os.path.join(model_result_dir, "predictions.csv")
+            metrics_exists = os.path.exists(metrics_path)
+            predictions_exists = os.path.exists(predictions_path)
+            if not (metrics_exists and predictions_exists):
+                missing_results.append(item["file_name"])
+
+        if missing_results:
+            evaluate_saved_models(model_dir=self.model_dir, data_dir=self.data_dir, results_dir=self.results_dir)
+
+        self.refresh_models(show_message=False)
+
+    # Функция вывода выбранного графика
+    def build_plot(self):
+        plot_name = self.plot_type_var.get()
+        selected_model = self.plot_model_var.get()
+
+        try:
+            if plot_name in ("Гистограммы числовых признаков", "Boxplot числовых признаков", "Корреляционная матрица",
+                             "Распределение цен", "Цена и площадь", "Цена и количество комнат"):
+                if self.data is None:
+                    raise ValueError("Сначала загрузите данные.")
+
+                if plot_name == "Гистограммы числовых признаков":
+                    figure = plot_numeric_histograms(self.data)
+                elif plot_name == "Boxplot числовых признаков":
+                    figure = plot_numeric_boxplots(self.data)
+                elif plot_name == "Корреляционная матрица":
+                    figure = plot_correlation(self.data)
+                elif plot_name == "Распределение цен":
+                    figure = plot_price_distribution(self.data)
+                elif plot_name == "Цена и площадь":
+                    figure = plot_area_price(self.data)
+                elif plot_name == "Цена и количество комнат":
+                    figure = plot_rooms_price(self.data)
+
+            elif plot_name == "Распределение остатков и сравнение цен":
+                if not selected_model:
+                    raise ValueError("Выберите модель для построения графика.")
+
+                self.ensure_evaluation_results()
+                predictions = load_model_predictions(selected_model, self.results_dir)
+                figure = plot_model_diagnostics(predictions, selected_model=selected_model)
+
+            elif plot_name in ("Сравнение базовых моделей", "Сравнение улучшенных моделей"):
+                self.ensure_evaluation_results()
+                metrics = load_model_metrics(self.model_registry, self.results_dir)
+                variant = "базовая" if plot_name == "Сравнение базовых моделей" else "улучшенная"
+                figure = plot_model_comparison(metrics, variant=variant)
+
+            elif plot_name in ("Реальные и предсказанные цены", "Остатки прогнозирования", "Распределение ошибок"):
+                if not selected_model:
+                    raise ValueError("Выберите модель для построения графика.")
+
+                self.ensure_evaluation_results()
+
+                results_directory = self.results_dir
+                predictions = load_model_predictions(selected_model, results_directory)
+
+                if plot_name == "Реальные и предсказанные цены":
+                    figure = plot_actual_pred(predictions, selected_model=selected_model)
+                elif plot_name == "Остатки прогнозирования":
+                    figure = plot_residuals(predictions, selected_model=selected_model)
+                else:
+                    figure = plot_error_distribution(predictions, selected_model=selected_model)
+
+            else:
+                return
+
+            if self.plot_canvas is not None:
+                self.plot_canvas.get_tk_widget().destroy()
+
+            canvas_master = self.plot_frame
+            self.plot_canvas = FigureCanvasTkAgg(figure, master=canvas_master)
+            self.plot_canvas.draw()
+            self.plot_canvas.get_tk_widget().pack(fill="both", expand=True)
+
+        except Exception as error:
+            messagebox.showerror("Ошибка визуализации", str(error))
 
 # Функция запуска главного окна
 def run_app():
