@@ -56,3 +56,17 @@ def add_features(data):
 
     return data
 
+
+# Функция разделения данных на train и test
+def prepare_training_data(data):
+    cleaned_data = clean_data(data)
+    prepared_data = add_features(cleaned_data)
+    data = prepared_data
+
+    y = data["Price"]
+    X = data.drop(['Price'], axis=1)
+
+    split_data = train_test_split(X, y, test_size=0.2, random_state=42)
+
+    return split_data
+
