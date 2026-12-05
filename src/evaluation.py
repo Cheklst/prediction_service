@@ -82,3 +82,62 @@ def save_model_result(model_file, model_type, variant, y_true, y_pred, metrics, 
     predictions_dataframe.to_csv(predictions_path, index=False)
 
     return metrics_data
+
+
+# Функция оценки сохраненных моделей
+def evaluate_saved_models(model_dir="models", data_dir="data", results_dir="results"):
+    test_file_name = 'test.csv'
+    preprocessing_file_name = 'preprocessing.joblib'
+
+    test_path = os.path.join(data_dir, test_file_name)
+    preprocessing_path = os.path.join(model_dir, preprocessing_file_name)
+
+    test_file_exists = os.path.exists(test_path)
+    preprocessing_file_exists = os.path.exists(preprocessing_path)
+
+    if not test_file_exists:
+        raise FileNotFoundError('Файл data/test.csv не найден.')
+
+    if not preprocessing_file_exists:
+        raise FileNotFoundError('Файл models/preprocessing.joblib не найден.')
+
+    test_data = pd.read_csv(test_path)
+
+    price_column_exists = "Price" in test_data.columns
+
+    if not price_column_exists:
+        raise ValueError('В data/test.csv отсутствует целевая переменная Price.')
+
+    y_true = test_data['Price'].copy()
+    X_test = test_data.drop(columns=['Price'])
+
+    preprocessing_objects = joblib.load(preprocessing_path)
+
+    prepared_data = prepare_new_data(X_test)
+    X_test_final = transform_data(prepared_data, preprocessing_objects)
+
+    all_metrics = []
+    registry = get_valid_model_registry(model_dir)
+
+    for item in registry:
+        model = item['model']
+        prediction_data = model.predict(X_test_final)
+        prediction = np.asarray(prediction_data).reshape(-1)
+
+        metrics = calculate_metrics(y_true, prediction)
+
+        model_file = item['file_name']
+        model_type = item['model_type']
+        variant = item['variant']
+
+        metrics_data = save_model_result(model_file, model_type, variant, y_true, prediction, metrics, results_dir)
+
+        all_metrics.append(metrics_data)
+
+    if not all_metrics:
+        raise ValueError('В каталоге models нет поддерживаемых моделей.')
+
+    metrics_dataframe = pd.DataFrame(all_metrics)
+    sorted_metrics = metrics_dataframe.sort_values('MAE')
+
+    return sorted_metrics
