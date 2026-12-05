@@ -145,3 +145,23 @@ def load_data_from_kaggle(dataset_name="egorkainov/moscow-housing-price-dataset"
     validated_columns = len(validated_data.columns)
 
     return validated_data
+
+# Функция сохранения данных на локальный диск
+def save_data(data, file_path):
+    file_extension = os.path.splitext(file_path)[1]
+    extension = file_extension.lower()
+
+    is_csv = extension == ".csv"
+    is_excel = extension in (".xlsx", ".xls")
+    data_rows = len(data)
+    data_columns = len(data.columns)
+
+    if is_csv:
+        data.to_csv(file_path, index=False)
+
+    elif is_excel:
+        data.to_excel(file_path, index=False)
+
+    else:
+        error_message = 'Для сохранения поддерживаются CSV и Excel файлы.'
+        raise ValueError(error_message)
