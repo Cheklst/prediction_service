@@ -99,3 +99,49 @@ def load_data(file_path):
     validated_columns = len(validated_data.columns)
 
     return validated_data
+
+# Функция загрузки датасета с KaggleHub
+def load_data_from_kaggle(dataset_name="egorkainov/moscow-housing-price-dataset"):
+    downloaded_path = kagglehub.dataset_download(dataset_name)
+    path = downloaded_path
+
+    path_exists = os.path.exists(path)
+
+    if not path_exists:
+        error_message = f'Папка с датасетом не найдена: {path}'
+        raise FileNotFoundError(error_message)
+
+    csv_files = []
+    directory_files = os.listdir(path)
+    directory_files_count = len(directory_files)
+
+    for file in directory_files:
+        lower_file_name = file.lower()
+        is_csv = lower_file_name.endswith('.csv')
+
+        if is_csv:
+            csv_files.append(file)
+
+    csv_files_count = len(csv_files)
+
+    if csv_files_count == 0:
+        error_message = f'В скачанном датасете Kaggle не найден CSV-файл: {path}'
+        raise FileNotFoundError(error_message)
+
+    first_csv_file = csv_files[0]
+    csv_file_path = os.path.join(path, first_csv_file)
+    csv_file_exists = os.path.exists(csv_file_path)
+
+    if not csv_file_exists:
+        error_message = f'CSV-файл не найден: {csv_file_path}'
+        raise FileNotFoundError(error_message)
+
+    data = pd.read_csv(csv_file_path)
+    loaded_rows = len(data)
+    loaded_columns = len(data.columns)
+
+    validated_data = validate_data(data)
+    validated_rows = len(validated_data)
+    validated_columns = len(validated_data.columns)
+
+    return validated_data
