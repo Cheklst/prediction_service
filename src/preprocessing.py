@@ -146,3 +146,53 @@ def create_preprocessor(X_train, y_train):
     }
 
     return X_train_final, preprocessing_objects
+
+# Функция кодирования и нормализации
+def transform_data(X, preprocessing_objects):
+    scaler = preprocessing_objects["scaler"]
+    target_encoder = preprocessing_objects["target_encoder"]
+    onehot_encoder = preprocessing_objects["onehot_encoder"]
+    numeric_features = preprocessing_objects["numeric_features"]
+    target_encode_features = preprocessing_objects["target_encode_features"]
+    onehot_features = preprocessing_objects["onehot_features"]
+    onehot_feature_names = preprocessing_objects.get('onehot_feature_names')
+
+    missing_feature_names = onehot_feature_names is None
+    has_onehot_features = bool(onehot_features)
+
+    if missing_feature_names and has_onehot_features:
+        generated_names = onehot_encoder.get_feature_names_out(onehot_features)
+        onehot_feature_names = generated_names.tolist()
+
+    if onehot_feature_names is None:
+        onehot_feature_names = []
+
+    numeric_data = X[numeric_features]
+    X_num = scaler.transform(numeric_data)
+
+    if target_encode_features:
+        target_data = X[target_encode_features]
+        X_target = target_encoder.transform(target_data)
+    else:
+        rows_count = len(X)
+        empty_columns_count = 0
+        X_target = np.empty((rows_count, empty_columns_count))
+
+    if onehot_features:
+        onehot_data = X[onehot_features]
+        X_onehot = onehot_encoder.transform(onehot_data)
+    else:
+        rows_count = len(X)
+        empty_columns_count = 0
+        X_onehot = np.empty((rows_count, empty_columns_count))
+
+    numeric_column_names = [f'{column}_scaled' for column in numeric_features]
+    X_num_df = pd.DataFrame(X_num, columns=numeric_column_names, index=X.index)
+
+    X_target_df = pd.DataFrame(X_target, columns=target_encode_features, index=X.index)
+    X_onehot_df = pd.DataFrame(X_onehot, columns=onehot_feature_names, index=X.index)
+
+    result_data = pd.concat([X_num_df, X_target_df, X_onehot_df], axis=1)
+
+    return result_data
+
