@@ -29,3 +29,30 @@ def clean_data(data):
 
     return data
 
+
+# Функция создания дополнительных параметров
+def add_features(data):
+    copied_data = data.copy()
+    data = copied_data
+
+    living_area = data["Living area"]
+    total_area = data["Area"]
+    living_ratio = (living_area / total_area)
+    data["living_ratio"] = living_ratio
+
+    kitchen_area = data["Kitchen area"]
+    kitchen_ratio = (kitchen_area / total_area)
+    data["kitchen_ratio"] = kitchen_ratio
+
+    floor = data['Floor']
+    first_floor_condition = (floor == 1)
+    first_floor_value = first_floor_condition.astype(int)
+    data["is_first_floor"] = first_floor_value
+
+    number_of_floors = data['Number of floors']
+    last_floor_condition = (floor == number_of_floors)
+    last_floor_value = last_floor_condition.astype(int)
+    data["is_last_floor"] = last_floor_value
+
+    return data
+
