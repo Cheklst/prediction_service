@@ -100,6 +100,7 @@ def load_data(file_path):
 
     return validated_data
 
+
 # Функция загрузки датасета с KaggleHub
 def load_data_from_kaggle(dataset_name="egorkainov/moscow-housing-price-dataset"):
     downloaded_path = kagglehub.dataset_download(dataset_name)
@@ -145,6 +146,7 @@ def load_data_from_kaggle(dataset_name="egorkainov/moscow-housing-price-dataset"
     validated_columns = len(validated_data.columns)
 
     return validated_data
+
 
 # Функция сохранения данных на локальный диск
 def save_data(data, file_path):
