@@ -4,6 +4,11 @@
 import xgboost as xgb
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 
+MODEL_DESCRIPTIONS = {
+    "RF": "Random Forest",
+    "GB": "Gradient Boosting",
+    "XGBoost": "XGBoost",
+}
 
 #Функция создания базовой модели по имени
 def create_default_model(model_name):
@@ -68,3 +73,49 @@ def get_parameter_distributions(model_name):
 
     error_text = f'Неизвестная модель: {model_name}'
     raise ValueError(error_text)
+
+
+# Функция определения модели 
+def detect_model_type(model):
+    if isinstance(model, RandomForestRegressor):
+        detected_type = "RF"
+        return detected_type
+
+    if isinstance(model, GradientBoostingRegressor):
+        detected_type = "GB"
+        return detected_type
+
+    if isinstance(model, xgb.XGBRegressor):
+        detected_type = "XGBoost"
+        return detected_type
+
+    error_text = 'Неизвестная модель.'
+    raise ValueError(error_text)
+
+
+# Функция определения варианта модели
+def detect_model_variant(file_name):
+    base_model_files = ["model1.joblib", "model2.joblib", "model3.joblib"]
+    improved_model_files = ["model4.joblib", "model5.joblib", "model6.joblib"]
+
+    if file_name in base_model_files:
+        variant_name = "базовая"
+        return variant_name
+
+    elif file_name in improved_model_files:
+        variant_name = "улучшенная"
+        return variant_name
+
+    else:
+        variant_name = "сохранённая"
+        return variant_name
+
+
+# Функция возвращающая название для GUI
+def model_display_name(model_type, variant, file_name):
+    descriptions = MODEL_DESCRIPTIONS
+    model_description = descriptions[model_type]
+    variant_description = variant
+    file_description = file_name
+    display_name = f"{model_description} ({variant_description}) — {file_description}"
+    return display_name
