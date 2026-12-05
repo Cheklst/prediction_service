@@ -28,3 +28,18 @@ def save_training_data(X_train, y_train, X_test, y_test, data_dir):
     train_data.to_csv(train_file_path, index=False)
     test_data.to_csv(test_file_path, index=False)
 
+
+# Функция возвращающая MAE, RMSE и R² на исходной шкале цены
+def evaluate_model(model, X_test, y_test):
+    raw_prediction = model.predict(X_test)
+    prediction = np.asarray(raw_prediction).reshape(-1)
+
+    mae = mean_absolute_error(y_test, prediction)
+
+    mse = mean_squared_error(y_test, prediction)
+    rmse = np.sqrt(mse)
+
+    r2 = r2_score(y_test, prediction)
+
+    return prediction, mae, rmse, r2
+
