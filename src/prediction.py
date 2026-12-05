@@ -76,3 +76,20 @@ def load_models(model_dir="models", selected_models=None):
 
     return models, preprocessing_objects
 
+
+# Функция применения моделей и новых данных
+def predict_prices(data, model_dir="models", selected_models=None):
+    models, preprocessing_objects = load_models(model_dir=model_dir, selected_models=selected_models)
+
+    prepared_data = prepare_new_data(data)
+    X = transform_data(prepared_data, preprocessing_objects)
+
+    predictions = {}
+    for model_name, model in models.items():
+        prediction = np.asarray(model.predict(X)).reshape(-1)
+        predictions[model_name] = prediction
+
+    results = pd.DataFrame(predictions)
+    results["Prediction"] = results.mean(axis=1)
+
+    return results
