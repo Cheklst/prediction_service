@@ -70,3 +70,79 @@ def prepare_training_data(data):
 
     return split_data
 
+
+# Функция обучения scaler`а и encoder`ов
+def create_preprocessor(X_train, y_train):
+    train_dtypes = X_train.dtypes
+    integer_mask = train_dtypes == "int64"
+    float_mask = train_dtypes == "float64"
+    numeric_mask = (integer_mask | float_mask)
+
+    numeric_columns = X_train.columns[numeric_mask]
+    numeric_features = numeric_columns.tolist()
+
+    categorical_columns = X_train.columns[~numeric_mask]
+    categorical_features = categorical_columns.tolist()
+
+    X_train_num = X_train[numeric_features].copy()
+
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train_num)
+
+    target_encode_features = []
+    onehot_features = []
+
+    for column in categorical_features:
+        column_data = X_train[column]
+        unique_values = column_data.nunique()
+        use_target_encoding = unique_values > 15
+
+        if use_target_encoding:
+            target_encode_features.append(column)
+        else:
+            onehot_features.append(column)
+
+    onehot_encoder = OneHotEncoder(sparse_output=False, drop='first', handle_unknown='ignore')
+
+    if onehot_features:
+        X_train_onehot = onehot_encoder.fit_transform(X_train[onehot_features])
+        generated_names = onehot_encoder.get_feature_names_out(onehot_features)
+        onehot_feature_names = generated_names
+    else:
+        train_rows_count = len(X_train)
+        empty_columns_count = 0
+        X_train_onehot = np.empty((train_rows_count, empty_columns_count))
+        onehot_feature_names = []
+
+    target_encoder = TargetEncoder(target_type='continuous', smooth=10.0, random_state=42)
+
+    if target_encode_features:
+        target_columns = X_train[target_encode_features]
+        X_train_target = target_encoder.fit_transform(target_columns, y_train)
+    else:
+        train_rows_count = len(X_train)
+        empty_columns_count = 0
+        X_train_target = np.empty((train_rows_count, empty_columns_count))
+
+    scaled_column_names = [f'{column}_scaled' for column in numeric_features]
+    X_train_scaled_df = pd.DataFrame(X_train_scaled, columns=scaled_column_names, index=X_train.index)
+
+    target_column_names = target_encode_features
+    X_train_target_df = pd.DataFrame(X_train_target, columns=target_column_names, index=X_train.index)
+
+    onehot_column_names = onehot_feature_names
+    X_train_onehot_df = pd.DataFrame(X_train_onehot, columns=onehot_column_names, index=X_train.index)
+
+    X_train_final = pd.concat([X_train_scaled_df, X_train_target_df, X_train_onehot_df], axis=1)
+
+    preprocessing_objects = {
+        "scaler": scaler,
+        "target_encoder": target_encoder,
+        "onehot_encoder": onehot_encoder,
+        "numeric_features": numeric_features,
+        "target_encode_features": target_encode_features,
+        "onehot_features": onehot_features,
+        "onehot_feature_names": list(onehot_feature_names),
+    }
+
+    return X_train_final, preprocessing_objects
