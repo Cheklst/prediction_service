@@ -1,0 +1,2 @@
+Model,Model type,Variant,Model file,MAE,RMSE,R2
+Gradient Boosting (сохранённая) — model_gbr_improved.joblib,GB,сохранённая,model_gbr_improved.joblib,8362844.321638253,34745177.494605936,0.7821753288431302

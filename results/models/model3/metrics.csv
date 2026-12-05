@@ -1,0 +1,2 @@
+Model,Model type,Variant,Model file,MAE,RMSE,R2,Training time,CV MAE,CV Std
+XGBoost (базовая) — model3.joblib,XGBoost,базовая,model3.joblib,8943860.357557269,36197570.39681225,0.7635840132965572,1.9435975551605225,9152327.949255705,470864.842471789

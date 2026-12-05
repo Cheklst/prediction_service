@@ -1,0 +1,2 @@
+Model,Model type,Variant,Model file,MAE,RMSE,R2
+XGBoost (сохранённая) — model_xgb_improved.joblib,XGBoost,сохранённая,model_xgb_improved.joblib,8301657.799502279,36793314.14560326,0.7557380527761731

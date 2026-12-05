@@ -1,0 +1,2 @@
+Model,Model type,Variant,Model file,MAE,RMSE,R2,Training time,CV MAE,CV Std
+Gradient Boosting (базовая) — model2.joblib,GB,базовая,model2.joblib,10000124.939482043,35694045.596345484,0.7701155761400177,12.979330778121948,10307517.157350242,543414.0667684972

@@ -1,0 +1,2 @@
+Model,Model type,Variant,Model file,MAE,RMSE,R2,Training time,CV MAE,CV Std
+Random Forest (базовая) — model1.joblib,RF,базовая,model1.joblib,8210969.941325421,34397715.138541624,0.7865101711428452,22.16427183151245,8646378.544005461,560334.5192148492
